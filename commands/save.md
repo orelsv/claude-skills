@@ -10,9 +10,20 @@ Internal links — wikilinks `[[...]]`, NOT markdown links. Vault conventions (i
 
 Extra note from the user (may be empty): $ARGUMENTS
 
-## 1. Session snapshot → vault
+## 1. Session snapshot → decide where to save
 
-Create the file `/Users/orel/vault_claude/logs/sessions/YYYY-MM-DD_HHMM_<project-slug>.md`:
+First determine `<project-slug>` (basename of cwd) and **WHERE** to write the snapshot:
+
+- **Cyber-vault** → `/Users/orel/vault_claude/logs/sessions/` — if any of these hold:
+  - cwd is inside `/Users/orel/vault_claude/`, OR
+  - `<project-slug>` is listed in `/Users/orel/vault_claude/wiki/index.md` (the "Projects" section), OR
+  - the session is clearly about cybersecurity / Azure security / lab / CTF.
+- **Project-local** → `<cwd>/docs/sessions/` — if the project folder already has a `docs/sessions/` directory and the project is NOT cyber (e.g. okx-options-assistant, live-stream-ocm).
+- **If unsure** (non-cyber project, no `docs/sessions/`) — **ASK the user**: "Save the snapshot to the cyber-vault or to `<cwd>/docs/sessions/`?". Create the chosen directory if needed.
+
+> ⚠️ The cyber-vault is only for cyber/learning projects. Crypto/trading/private apps (okx etc.) do NOT go into the vault.
+
+Then create the file `<chosen_dir>/YYYY-MM-DD_HHMM_<project-slug>.md`:
 - date/time — current (`date +%Y-%m-%d_%H%M`)
 - `<project-slug>` — current project folder name (basename of cwd)
 
@@ -62,6 +73,8 @@ cwd: <full path to the project>
 Fill it in honestly based on the facts of the session. Delete empty sections, don't leave placeholders.
 
 ## 2. Daily log
+
+> Steps 2 and 3 apply **only to the "cyber-vault" route**. If the snapshot went project-local, do NOT touch the cyber-vault daily log or wiki (it is not cyber knowledge); skip to step 4.
 
 Update `/Users/orel/vault_claude/logs/YYYY-MM-DD.md` (if missing — create from `logs/TEMPLATE.md` if it exists): add what was learned, commands worth remembering, questions, "Next time" items. Don't duplicate the whole snapshot — only the learning digest.
 

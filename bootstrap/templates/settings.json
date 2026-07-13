@@ -1,0 +1,68 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(update-config)",
+      "Skill(update-config:*)",
+      "Read(//tmp/**)",
+      "Read(//private/tmp/**)",
+      "Read(__CLAUDE_DIR__/**)",
+      "Read(__VAULT_DIR__/**)",
+      "Bash(git status)",
+      "Bash(git status --short)",
+      "Bash(git log:*)",
+      "Bash(git diff:*)",
+      "Bash(ls:*)",
+      "Bash(command -v:*)",
+      "Bash(python3 --version)",
+      "WebFetch(domain:github.com)"
+    ],
+    "additionalDirectories": [
+      "__VAULT_DIR__/wiki",
+      "__VAULT_DIR__/logs"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{ L=\"__VAULT_DIR__/logs/$(date +%Y-%m-%d).md\"; [ -f \"$L\" ] || sed \"s/YYYY-MM-DD/$(date +%Y-%m-%d)/\" __VAULT_DIR__/logs/TEMPLATE.md > \"$L\"; } 2>/dev/null || true"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__CLAUDE_DIR__/hooks/fill-daily-log.sh",
+            "timeout": 15,
+            "statusMessage": "Filling the vault daily log…"
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "superpowers@superpowers-marketplace": true
+  },
+  "extraKnownMarketplaces": {
+    "superpowers-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "obra/superpowers-marketplace"
+      }
+    }
+  },
+  "tui": "fullscreen",
+  "mcpServers": {
+    "azure": {
+      "command": "npx",
+      "args": ["-y", "@azure/mcp@latest", "server", "start"]
+    },
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "__FS_MCP_DIR__"]
+    }
+  }
+}

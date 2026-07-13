@@ -14,10 +14,12 @@ Read `/Users/orel/vault_claude/wiki/index.md` — the overall knowledge and proj
 
 ## 2. Find the right snapshot
 
-List snapshots (newest first):
+A snapshot may live in one of two places (depending on project type — see `/save` step 1):
 ```bash
-ls -t /Users/orel/vault_claude/logs/sessions/
+ls -t /Users/orel/vault_claude/logs/sessions/   # cyber-vault
+ls -t ./docs/sessions/ 2>/dev/null               # project-local (e.g. okx-options-assistant)
 ```
+For NON-cyber projects (folder has `docs/sessions/`) — look there first; cyber projects — in the vault.
 
 Selection — strictly bound to the current folder:
 - if an argument is given — find the snapshot matching it (by project slug, date, or time)
