@@ -150,6 +150,21 @@ fi
 ok "hook installed"
 echo
 
+# ---------- 7b. Git pre-commit secret scanner (gitleaks) ----------
+# Protects this repo clone from accidentally committing secrets.
+if [ -d "$REPO_ROOT/.git" ]; then
+  log "Installing gitleaks pre-commit hook → $REPO_ROOT/.git/hooks/pre-commit"
+  if ! command -v gitleaks >/dev/null 2>&1; then
+    warn "gitleaks MISSING — hook installed but will no-op until you: brew install gitleaks"
+  fi
+  if [ "$DRY_RUN" != "1" ]; then
+    cp "$SCRIPT_DIR/hooks/git-pre-commit.sh" "$REPO_ROOT/.git/hooks/pre-commit"
+    chmod +x "$REPO_ROOT/.git/hooks/pre-commit"
+  fi
+  ok "pre-commit secret scanner installed"
+  echo
+fi
+
 # ---------- 8. Obsidian vault skeleton ----------
 log "Seeding Obsidian vault → $VAULT_DIR"
 if [ -f "$VAULT_DIR/wiki/index.md" ]; then
