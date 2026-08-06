@@ -85,12 +85,12 @@ mkdir -p ~/.claude/skills \                      # create the skills folder if m
 
 ```bash
 # rules — loaded by the agent when the situation calls for them, not at every session start
-mkdir -p ~/.claude/rules && curl -sL https://github.com/orelsv/claude-skills/archive/main.tar.gz | tar -xz --strip-components=1 -C ~/.claude/rules claude-skills-main/rules
+mkdir -p ~/.claude/rules && curl -sL https://github.com/orelsv/claude-skills/archive/main.tar.gz | tar -xz --strip-components=2 -C ~/.claude/rules claude-skills-main/rules
 ```
 
 ```bash
 # agents — the two review passes plus two helpers
-mkdir -p ~/.claude/agents && curl -sL https://github.com/orelsv/claude-skills/archive/main.tar.gz | tar -xz --strip-components=1 -C ~/.claude/agents claude-skills-main/agents
+mkdir -p ~/.claude/agents && curl -sL https://github.com/orelsv/claude-skills/archive/main.tar.gz | tar -xz --strip-components=2 -C ~/.claude/agents claude-skills-main/agents
 ```
 
 For the rules to actually fire, `~/.claude/CLAUDE.md` has to name the two gates and

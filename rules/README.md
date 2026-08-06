@@ -27,7 +27,7 @@ agent's own sense of thoroughness. The other three are loaded by situation.
 ```bash
 mkdir -p ~/.claude/rules
 curl -sL https://github.com/orelsv/claude-skills/archive/main.tar.gz \
-  | tar -xz --strip-components=1 -C ~/.claude/rules claude-skills-main/rules
+  | tar -xz --strip-components=2 -C ~/.claude/rules claude-skills-main/rules
 ```
 
 Then make sure `~/.claude/CLAUDE.md` names the gates and points at this folder —

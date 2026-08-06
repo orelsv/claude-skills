@@ -59,7 +59,7 @@ They are not the same thing and both are worth having:
 ```bash
 mkdir -p ~/.claude/agents
 curl -sL https://github.com/orelsv/claude-skills/archive/main.tar.gz \
-  | tar -xz --strip-components=1 -C ~/.claude/agents claude-skills-main/agents
+  | tar -xz --strip-components=2 -C ~/.claude/agents claude-skills-main/agents
 ```
 
 Or let `bootstrap/install.sh` do it. Files in `~/.claude/agents/` are available in
