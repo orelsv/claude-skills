@@ -96,13 +96,45 @@ run "cp \"$TPL/obsidian.md\" \"$CLAUDE_DIR/skills/obsidian.md\""
 ok "skill: obsidian.md"
 echo
 
-# ---------- 4. install slash commands (/save, /start) ----------
+# ---------- 3b. install rules (load-on-demand agent instructions) ----------
+log "Installing rules → $CLAUDE_DIR/rules"
+run "mkdir -p \"$CLAUDE_DIR/rules\""
+RULES_SRC="$REPO_ROOT/rules"
+[ -d "$RULES_SRC" ] || RULES_SRC="${TMP:-}/repo/rules"
+if [ "$DRY_RUN" != "1" ] && [ -d "$RULES_SRC" ]; then
+  for r in "$RULES_SRC"/*.md; do
+    [ -f "$r" ] || continue
+    name="$(basename "$r")"
+    [ "$name" = "README.md" ] && continue    # index for humans; the profile carries it for the agent
+    cp "$r" "$CLAUDE_DIR/rules/$name"
+    ok "rule: ${name%.md}"
+  done
+fi
+echo
+
+# ---------- 3c. install review agents ----------
+log "Installing agents → $CLAUDE_DIR/agents"
+run "mkdir -p \"$CLAUDE_DIR/agents\""
+AGENTS_SRC="$REPO_ROOT/agents"
+[ -d "$AGENTS_SRC" ] || AGENTS_SRC="${TMP:-}/repo/agents"
+if [ "$DRY_RUN" != "1" ] && [ -d "$AGENTS_SRC" ]; then
+  for a in "$AGENTS_SRC"/*.md; do
+    [ -f "$a" ] || continue
+    name="$(basename "$a")"
+    [ "$name" = "README.md" ] && continue    # docs for humans, not an agent definition
+    cp "$a" "$CLAUDE_DIR/agents/$name"
+    ok "agent: ${name%.md}"
+  done
+fi
+echo
+
+# ---------- 4. install slash commands (/save, /start, /grill-me) ----------
 log "Installing slash commands → $CLAUDE_DIR/commands"
 run "mkdir -p \"$CLAUDE_DIR/commands\""
 CMD_SRC="$REPO_ROOT/commands"
 [ -d "$CMD_SRC" ] || CMD_SRC="${TMP:-}/repo/commands"
 if [ "$DRY_RUN" != "1" ] && [ -d "$CMD_SRC" ]; then
-  for cmd in save start; do
+  for cmd in save start grill-me; do
     if [ -f "$CMD_SRC/$cmd.md" ]; then
       # point the vault path at the chosen location; genericise the example project name
       sed -e "s|/Users/orel/vault_claude|$VAULT_DIR|g" \
@@ -148,6 +180,20 @@ if [ "$DRY_RUN" != "1" ]; then
   chmod +x "$CLAUDE_DIR/hooks/fill-daily-log.sh"
 fi
 ok "hook installed"
+echo
+
+# ---------- 7a. git workflow guard (PreToolUse) ----------
+# Blocks a commit on the default branch; reminds about review on push.
+log "Installing git workflow guard → $CLAUDE_DIR/hooks"
+have jq || warn "jq MISSING — the guard fails OPEN without it (it will never block)"
+if [ "$DRY_RUN" != "1" ]; then
+  cp "$SCRIPT_DIR/hooks/git-workflow-guard.sh" "$CLAUDE_DIR/hooks/git-workflow-guard.sh"
+  chmod +x "$CLAUDE_DIR/hooks/git-workflow-guard.sh"
+  # its own test suite travels with it - a guard nobody can re-test is a guess
+  cp "$SCRIPT_DIR/hooks/test-git-workflow-guard.sh" "$CLAUDE_DIR/hooks/test-git-workflow-guard.sh"
+  chmod +x "$CLAUDE_DIR/hooks/test-git-workflow-guard.sh"
+fi
+ok "guard installed (self-test: $CLAUDE_DIR/hooks/test-git-workflow-guard.sh)"
 echo
 
 # ---------- 7b. Git pre-commit secret scanner (gitleaks) ----------
@@ -206,8 +252,11 @@ cat <<EOF
         - oscan security scanner:  pipx install oscan   (or see its own repo)
 
    Verify:
-     claude               # start it, then type: /start  and  /save should exist
+     claude               # start it, then /start, /save and /grill-me should exist
      ls $CLAUDE_DIR/skills
+     ls $CLAUDE_DIR/rules     # 5 load-on-demand rule files
+     ls $CLAUDE_DIR/agents    # reviewer, security-reviewer, researcher, ux-reviewer
      ls "$VAULT_DIR/wiki"
+     $CLAUDE_DIR/hooks/test-git-workflow-guard.sh   # 31 cases, should all pass
 EOF
 echo

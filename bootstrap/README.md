@@ -16,18 +16,42 @@ it ships **no personal data and no secrets**. You provide your own tokens afterw
 | Profile | Global `CLAUDE.md` (a fill-in template) | `~/.claude/CLAUDE.md` |
 | Settings | `settings.json` — model-agnostic, minimal safe permissions, hooks, plugins | `~/.claude/settings.json` |
 | Skills | `app-architecture`, `iac-azure-security`, `lab-writeup`, `security-review`, `ui-ux-animation`, `obsidian` | `~/.claude/skills/` |
-| Commands | `/save`, `/start` (session snapshot ↔ restore, vault-aware) | `~/.claude/commands/` |
+| Commands | `/save`, `/start` (session snapshot ↔ restore, vault-aware), `/grill-me` (interview before building) | `~/.claude/commands/` |
+| Rules | 5 load-on-demand instruction files, referenced from the profile | `~/.claude/rules/` |
+| Agents | `reviewer`, `security-reviewer` (the two review passes), `researcher`, `ux-reviewer` | `~/.claude/agents/` |
 | MCP servers | `azure`, `filesystem` (Notion optional, token-gated) | `settings.json` |
-| Hook | Stop hook that keeps a daily learning log | `~/.claude/hooks/` |
+| Hooks | Stop hook for the daily learning log; PreToolUse git workflow guard | `~/.claude/hooks/` |
 | Plugin | `superpowers` (auto-installs on first launch) | via marketplace |
 | Vault | `wiki/` (8 categories) + `logs/` + `raw/` + `memory/` + rules + Obsidian graph filter | `$VAULT_DIR` |
 
 ### Security rules included
 - `security-review` skill — OWASP / threat-modeling / secrets-handling audits.
+- `security-reviewer` agent — a read-only security pass over one branch's diff,
+  returning SHIP / NO-SHIP with a concrete attack sequence per finding.
 - `iac-azure-security` skill — secure Terraform baselines + tfsec / Checkov / Trivy scanning.
+- `rules/secrets-and-output.md` — nothing secret in version control, **and** the
+  `az` / `terraform` / `kubectl` commands whose output leaks credentials into a report.
+- `rules/what-checks-prove.md` — what a clean `gitleaks`, `tfsec` or port scan
+  actually proves, and what it does not.
 - Global rule: never run destructive cloud commands without confirmation.
 - Vault rule: never store credentials / API keys in the vault; secrets only in `.gitignore`-d `.env`.
 - `/save` step: scrubs credentials/tokens to `<REDACTED>` before writing any snapshot.
+- `gitleaks` pre-commit hook on this repo's clone.
+
+### The git workflow guard
+
+`hooks/git-workflow-guard.sh` is wired as a `PreToolUse[Bash]` hook:
+
+- **`git commit` on the repository's default branch → blocked** (exit 2). Work
+  belongs on a short-lived branch.
+- **`git push` → a review reminder** is injected into context. It never blocks.
+
+It **fails open** on anything it cannot parse, and does nothing at all without
+`jq`. Its 31-case test suite ships with it:
+
+```bash
+~/.claude/hooks/test-git-workflow-guard.sh
+```
 
 ---
 
@@ -101,9 +125,12 @@ DRY_RUN=1 ./install.sh
 ## Verify
 
 ```bash
-claude                 # start it; /save and /start should be listed
+claude                 # start it; /save, /start and /grill-me should be listed
 ls ~/.claude/skills    # the skills above
+ls ~/.claude/rules     # 5 rule files
+ls ~/.claude/agents    # reviewer, security-reviewer, researcher, ux-reviewer
 ls "$VAULT_DIR/wiki"   # the 8 category folders
+~/.claude/hooks/test-git-workflow-guard.sh   # 31 cases, all should pass
 ```
 
 In Claude Code, type `/start` — it should read the vault index and report a clean state.
