@@ -165,14 +165,16 @@ honest about which rules have teeth is the point:
 | The two gates, and everything in `rules/` | The agent reading the file | **Convention.** It binds by being read, which is why the profile stays short |
 
 The guard's own claims are tested: `bootstrap/hooks/test-git-workflow-guard.sh`
-runs 41 cases, covering the two defects it was adapted to fix and the two more
-found by re-running it against the real hook afterwards.
+runs 51 cases, covering the two defects it was adapted to fix and the four more
+found by re-running it against the real hook over two review rounds.
 
 What that number does and does not prove: the suite reads exit codes, and an
 earlier version counted *any* non-blocking exit as "allowed" — so a hook replaced
 by `exit 1` scored 17 of 31. It now separates a deliberate allow (exit 0) from a
-crash, and the same dead hook fails 39 of 41. It still says nothing about
-whether Claude Code consumes the reminder it prints.
+crash, and the same dead hook fails 49 of 51. That is not academic: a stray `'`
+in an awk comment made the scanner exit with a syntax error mid-review, and the
+suite caught it. It still says nothing about whether Claude Code consumes the
+reminder it prints.
 
 ## Credit
 

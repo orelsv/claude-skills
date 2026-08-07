@@ -47,7 +47,7 @@ it ships **no personal data and no secrets**. You provide your own tokens afterw
 - **`git push` → a review reminder** is injected into context. It never blocks.
 
 It **fails open** on anything it cannot parse, and does nothing at all without
-`jq`. Its 31-case test suite ships with it:
+`jq`. Its 51-case test suite ships with it:
 
 ```bash
 ~/.claude/hooks/test-git-workflow-guard.sh
@@ -130,7 +130,7 @@ ls ~/.claude/skills    # the skills above
 ls ~/.claude/rules     # 5 rule files
 ls ~/.claude/agents    # reviewer, security-reviewer, researcher, ux-reviewer
 ls "$VAULT_DIR/wiki"   # the 8 category folders
-~/.claude/hooks/test-git-workflow-guard.sh   # 41 cases, all should pass
+~/.claude/hooks/test-git-workflow-guard.sh   # 51 cases, all should pass
 ```
 
 In Claude Code, type `/start` — it should read the vault index and report a clean state.

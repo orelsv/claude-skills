@@ -109,6 +109,27 @@ check ALLOW "$TMP/on-main" '{"tool_input":{"command":"echo \"then: a; git commit
 check ALLOW "$TMP/on-main" '{"tool_input":{"command":"cat > DOC.md <<EOF\ngit commit -m x\nEOF"}}' 'heredoc body documenting a commit'
 check ALLOW "$TMP/on-main" '{"tool_input":{"command":"grep -C 3 commit README.md"}}'               'grep -C is not a directory'
 
+echo "Round three - a cd is not a git -C, and neither is unknowable (regression):"
+check BLOCK "$TMP/on-main" '{"tool_input":{"command":"cd \"$REPO\" && git commit -m x"}}'     'cd to an unexpanded $VAR still judges here'
+check BLOCK "$TMP/on-main" '{"tool_input":{"command":"cd /nonexistent-xyz; git commit -m x"}}' 'a cd that fails leaves the commit here'
+# `cd ~/x` must expand. HOME points at the fixture root so the case is hermetic.
+rc=0
+( cd "$TMP/on-feature" && printf '%s' '{"tool_input":{"command":"cd ~/on-main && git commit -m x"}}' \
+    | HOME="$TMP" bash "$HOOK" ) >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then record ok 'BLOCK cd ~/on-main (tilde expanded)'
+else record no 'cd ~ should expand' "$(printf ' - expected BLOCK, got exit %s' "$rc")"; fi
+
+echo "Round three - the rest of the shell the scanner has to survive:"
+check ALLOW "$TMP/on-main" '{"tool_input":{"command":"cat > D.md << EOF\ngit commit -m x\nEOF"}}'      'heredoc with a SPACE before the delimiter'
+check ALLOW "$TMP/on-main" '{"tool_input":{"command":"cat > D.md <<- EOF\n\tgit commit -m x\n\tEOF"}}' 'heredoc <<- with a tab-indented terminator'
+check ALLOW "$TMP/on-main" '{"tool_input":{"command":"printf \"%s\" \"step 1\ngit commit -m msg\nstep 2\""}}' 'multi-line quoted string'
+check ALLOW "$TMP/on-main" '{"tool_input":{"command":"echo \"a \\\" ; git commit -m x\""}}'           'escaped quote inside double quotes'
+check BLOCK "$TMP/on-main" '{"tool_input":{"command":"x=$((1<<3))\ngit commit -m x"}}'                'arithmetic shift is not a heredoc'
+check BLOCK "$TMP/on-main" '{"tool_input":{"command":"cat > D.md <<END-OF-DOC\nnotes\nEND-OF-DOC\ngit commit -m x"}}' 'delimiter containing a dash ends correctly'
+# Above 64k the scanner would cost more than this hook's own 10s timeout.
+BIG="$(printf 'A%.0s' $(seq 1 70000))"
+check ALLOW "$TMP/on-main" "{\"tool_input\":{\"command\":\"git commit -m $BIG\"}}"                    'oversized command fails open, does not stall'
+
 echo "Reminds on push, and never blocks it:"
 check          ALLOW "$TMP/on-feature" '{"tool_input":{"command":"git push -u origin HEAD"}}' 'git push is allowed'
 check_reminder yes   "$TMP/on-feature" '{"tool_input":{"command":"git push -u origin HEAD"}}' 'git push'

@@ -1,3 +1,13 @@
 .DS_Store
 *.local.md
 .env
+
+# A live ~/.claude/settings.json can hold $NOTION_TOKEN (install.sh writes it
+# there). This ignores a stray copy dropped anywhere in the repo.
+#
+# It does NOT protect bootstrap/templates/settings.json - that file is shipped,
+# so it has to stay tracked, and overwriting it with a live copy would commit
+# the token. Only the gitleaks pre-commit hook and reading `git diff --cached`
+# cover that one.
+settings.json
+!bootstrap/templates/settings.json

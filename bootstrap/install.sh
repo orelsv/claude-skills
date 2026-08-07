@@ -30,7 +30,15 @@ c_head=$'\033[1;36m'; c_ok=$'\033[1;32m'; c_warn=$'\033[1;33m'; c_err=$'\033[1;3
 log()  { printf '%s▶ %s%s\n' "$c_head" "$*" "$c_off"; }
 ok()   { printf '%s  ✓ %s%s\n' "$c_ok" "$*" "$c_off"; }
 warn() { printf '%s  ! %s%s\n' "$c_warn" "$*" "$c_off"; }
-run()  { if [ "$DRY_RUN" = "1" ]; then printf '   (dry-run) %s\n' "$*"; else eval "$*"; fi; }
+# do_ runs a real command as an argv list - NO shell, NO eval. This used to be
+# `eval "$*"`, and filenames were interpolated into that string: a directory
+# named `$(touch${IFS}pwned)` under skills/ executed on install, so merging a
+# pull request whose diff looked like harmless markdown was arbitrary code
+# execution. Proved with a canary, fixed by deletion rather than by escaping.
+do_()  { if [ "$DRY_RUN" = "1" ]; then printf '   (dry-run) %s\n' "$*"; else "$@"; fi; }
+# For the few places that genuinely need shell (a redirect, a brace expansion).
+# Nothing derived from a filename may reach these.
+say()  { [ "$DRY_RUN" = "1" ] && printf '   (dry-run) %s\n' "$*"; return 0; }
 # ok() states a fact that is true either way ("git present"). did() claims work
 # was DONE, so it must stay silent in a dry run - a "✓ installed" for a file
 # nobody wrote is the exact failure this whole repo argues against.
@@ -64,7 +72,7 @@ log "Backing up existing Claude config (if any)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 for f in settings.json CLAUDE.md; do
   if [ -e "$CLAUDE_DIR/$f" ]; then
-    run "cp \"$CLAUDE_DIR/$f\" \"$CLAUDE_DIR/$f.bak-$STAMP\""
+    do_ cp "$CLAUDE_DIR/$f" "$CLAUDE_DIR/$f.bak-$STAMP"
     did "backed up $f → $f.bak-$STAMP"
   fi
 done
@@ -79,30 +87,30 @@ if [ -d "$REPO_ROOT/skills" ]; then
 else
   TMP="$(mktemp -d)"
   warn "no local skills/ — cloning $GH_REPO"
-  run "git clone --depth 1 \"$GH_REPO\" \"$TMP/repo\""
+  do_ git clone --depth 1 "$GH_REPO" "$TMP/repo"
   SKILLS_SRC="$TMP/repo/skills"
 fi
 
 # ---------- 3. install skills ----------
 log "Installing skills → $CLAUDE_DIR/skills"
-run "mkdir -p \"$CLAUDE_DIR/skills\""
+do_ mkdir -p "$CLAUDE_DIR/skills"
 if [ -d "$SKILLS_SRC" ]; then
   for s in "$SKILLS_SRC"/*/; do
     s="${s%/}"                 # strip trailing slash so cp copies the folder, not its contents
     name="$(basename "$s")"
-    run "rm -rf \"$CLAUDE_DIR/skills/$name\""
-    run "cp -R \"$s\" \"$CLAUDE_DIR/skills/$name\""
+    do_ rm -rf "$CLAUDE_DIR/skills/$name"
+    do_ cp -R "$s" "$CLAUDE_DIR/skills/$name"
     did "skill: $name"
   done
 fi
 # the small Obsidian-assistant skill ships in templates/
-run "cp \"$TPL/obsidian.md\" \"$CLAUDE_DIR/skills/obsidian.md\""
+do_ cp "$TPL/obsidian.md" "$CLAUDE_DIR/skills/obsidian.md"
 did "skill: obsidian.md"
 echo
 
 # ---------- 3b. install rules (load-on-demand agent instructions) ----------
 log "Installing rules → $CLAUDE_DIR/rules"
-run "mkdir -p \"$CLAUDE_DIR/rules\""
+do_ mkdir -p "$CLAUDE_DIR/rules"
 RULES_SRC="$REPO_ROOT/rules"
 [ -d "$RULES_SRC" ] || RULES_SRC="${TMP:-}/repo/rules"
 if [ -d "$RULES_SRC" ]; then
@@ -110,7 +118,7 @@ if [ -d "$RULES_SRC" ]; then
     [ -f "$r" ] || continue
     name="$(basename "$r")"
     [ "$name" = "README.md" ] && continue    # index for humans; the profile carries it for the agent
-    run "cp \"$r\" \"$CLAUDE_DIR/rules/$name\""
+    do_ cp "$r" "$CLAUDE_DIR/rules/$name"
     did "rule: ${name%.md}"
   done
 fi
@@ -118,7 +126,7 @@ echo
 
 # ---------- 3c. install review agents ----------
 log "Installing agents → $CLAUDE_DIR/agents"
-run "mkdir -p \"$CLAUDE_DIR/agents\""
+do_ mkdir -p "$CLAUDE_DIR/agents"
 AGENTS_SRC="$REPO_ROOT/agents"
 [ -d "$AGENTS_SRC" ] || AGENTS_SRC="${TMP:-}/repo/agents"
 if [ -d "$AGENTS_SRC" ]; then
@@ -126,7 +134,7 @@ if [ -d "$AGENTS_SRC" ]; then
     [ -f "$a" ] || continue
     name="$(basename "$a")"
     [ "$name" = "README.md" ] && continue    # docs for humans, not an agent definition
-    run "cp \"$a\" \"$CLAUDE_DIR/agents/$name\""
+    do_ cp "$a" "$CLAUDE_DIR/agents/$name"
     did "agent: ${name%.md}"
   done
 fi
@@ -134,16 +142,17 @@ echo
 
 # ---------- 4. install slash commands (/save, /start, /grill-me) ----------
 log "Installing slash commands → $CLAUDE_DIR/commands"
-run "mkdir -p \"$CLAUDE_DIR/commands\""
+do_ mkdir -p "$CLAUDE_DIR/commands"
 CMD_SRC="$REPO_ROOT/commands"
 [ -d "$CMD_SRC" ] || CMD_SRC="${TMP:-}/repo/commands"
 if [ -d "$CMD_SRC" ]; then
   for cmd in save start grill-me; do
     if [ -f "$CMD_SRC/$cmd.md" ]; then
       # point the vault path at the chosen location; genericise the example project name
-      run "sed -e \"s|/Users/orel/vault_claude|$VAULT_DIR|g\" \
-               -e \"s|okx-options-assistant|my-app|g\" \
-               \"$CMD_SRC/$cmd.md\" > \"$CLAUDE_DIR/commands/$cmd.md\""
+      say "sed $CMD_SRC/$cmd.md → $CLAUDE_DIR/commands/$cmd.md"
+      [ "$DRY_RUN" = "1" ] || sed -e "s|/Users/orel/vault_claude|$VAULT_DIR|g" \
+                                  -e "s|okx-options-assistant|my-app|g" \
+                                  "$CMD_SRC/$cmd.md" > "$CLAUDE_DIR/commands/$cmd.md"
       did "command: /$cmd"
     fi
   done
@@ -165,19 +174,20 @@ if [ "$DRY_RUN" != "1" ]; then
     did "settings.json written (no Notion token — add it later, see README)"
   fi
 else
-  run "render settings.json → $CLAUDE_DIR/settings.json"
+  say "render settings.json → $CLAUDE_DIR/settings.json"
 fi
 echo
 
 # ---------- 6. global profile ----------
 log "Writing global profile → $CLAUDE_DIR/CLAUDE.md"
-run "render \"$TPL/global-CLAUDE.md\" > \"$CLAUDE_DIR/CLAUDE.md\""
+say "render global-CLAUDE.md → $CLAUDE_DIR/CLAUDE.md"
+[ "$DRY_RUN" = "1" ] || render "$TPL/global-CLAUDE.md" > "$CLAUDE_DIR/CLAUDE.md"
 did "profile written — EDIT IT to replace the [BRACKET] placeholders"
 echo
 
 # ---------- 7. Stop hook ----------
 log "Installing daily-log hook → $CLAUDE_DIR/hooks"
-run "mkdir -p \"$CLAUDE_DIR/hooks\""
+do_ mkdir -p "$CLAUDE_DIR/hooks"
 if [ "$DRY_RUN" != "1" ]; then
   render "$SCRIPT_DIR/hooks/fill-daily-log.sh" > "$CLAUDE_DIR/hooks/fill-daily-log.sh"
   chmod +x "$CLAUDE_DIR/hooks/fill-daily-log.sh"
@@ -219,8 +229,11 @@ log "Seeding Obsidian vault → $VAULT_DIR"
 if [ -f "$VAULT_DIR/wiki/index.md" ]; then
   warn "vault already has wiki/index.md — leaving vault content untouched (safe)"
 else
-  run "mkdir -p \"$VAULT_DIR\"/wiki/{azure-cloud-security,soc-blue-team,devsecops,networking-fundamentals,linux-bash,python-security,certifications,tools,projects}"
-  run "mkdir -p \"$VAULT_DIR\"/logs \"$VAULT_DIR\"/raw \"$VAULT_DIR\"/memory"
+  for d in azure-cloud-security soc-blue-team devsecops networking-fundamentals \
+           linux-bash python-security certifications tools projects; do
+    do_ mkdir -p "$VAULT_DIR/wiki/$d"
+  done
+  do_ mkdir -p "$VAULT_DIR/logs" "$VAULT_DIR/raw" "$VAULT_DIR/memory"
   if [ "$DRY_RUN" != "1" ]; then
     render "$TPL/vault-CLAUDE.md" > "$VAULT_DIR/CLAUDE.md"
     cp "$TPL/vault-index.md"   "$VAULT_DIR/wiki/index.md"
@@ -229,7 +242,7 @@ else
   did "vault folders, CLAUDE.md, wiki/index.md, logs/TEMPLATE.md created"
 fi
 # Obsidian app config (safe to write; won't clobber notes)
-run "mkdir -p \"$VAULT_DIR/.obsidian\""
+do_ mkdir -p "$VAULT_DIR/.obsidian"
 if [ "$DRY_RUN" != "1" ]; then
   cp "$TPL/obsidian/graph.json"              "$VAULT_DIR/.obsidian/graph.json"
   cp "$TPL/obsidian/core-plugins.json"       "$VAULT_DIR/.obsidian/core-plugins.json"
@@ -260,6 +273,6 @@ cat <<EOF
      ls $CLAUDE_DIR/rules     # 5 load-on-demand rule files
      ls $CLAUDE_DIR/agents    # reviewer, security-reviewer, researcher, ux-reviewer
      ls "$VAULT_DIR/wiki"
-     $CLAUDE_DIR/hooks/test-git-workflow-guard.sh   # 31 cases, should all pass
+     $CLAUDE_DIR/hooks/test-git-workflow-guard.sh   # 51 cases, should all pass
 EOF
 echo
