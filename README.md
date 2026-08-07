@@ -85,12 +85,12 @@ mkdir -p ~/.claude/skills \                      # create the skills folder if m
 
 ```bash
 # rules — loaded by the agent when the situation calls for them, not at every session start
-mkdir -p ~/.claude/rules && curl -sL https://github.com/orelsv/claude-skills/archive/main.tar.gz | tar -xz --strip-components=2 -C ~/.claude/rules claude-skills-main/rules
+mkdir -p ~/.claude/rules && curl -sL https://github.com/orelsv/claude-skills/archive/main.tar.gz | tar -xz --exclude='*/README.md' --strip-components=2 -C ~/.claude/rules claude-skills-main/rules
 ```
 
 ```bash
 # agents — the two review passes plus two helpers
-mkdir -p ~/.claude/agents && curl -sL https://github.com/orelsv/claude-skills/archive/main.tar.gz | tar -xz --strip-components=2 -C ~/.claude/agents claude-skills-main/agents
+mkdir -p ~/.claude/agents && curl -sL https://github.com/orelsv/claude-skills/archive/main.tar.gz | tar -xz --exclude='*/README.md' --strip-components=2 -C ~/.claude/agents claude-skills-main/agents
 ```
 
 For the rules to actually fire, `~/.claude/CLAUDE.md` has to name the two gates and
@@ -161,11 +161,18 @@ honest about which rules have teeth is the point:
 | No secret in a commit | `gitleaks` pre-commit hook, installed by `bootstrap/install.sh` | **Blocks** — for the patterns gitleaks knows, in this repo's clone |
 | No commit on the default branch | `hooks/git-workflow-guard.sh` exits 2 | **Blocks, in Claude Code only.** A human terminal never runs it. Fails open without `jq`, by design |
 | Review both passes before a push | The same hook injects a reminder on `git push` | **Reminds only.** It never blocks. Skipping review is a choice, not an accident |
-| A review agent cannot "fix" what it reviews | No `Write`/`Edit` in its `tools` list | **Blocks** — the tool is absent, not merely discouraged |
+| A review agent cannot "fix" what it reviews | No `Write`/`Edit` in its `tools` list — but every one of them keeps `Bash` | **Convention.** No file-editing tool is *offered*, which removes the easy path. `Bash` writes perfectly well (`> file`, `sed -i`, `tee`), so nothing prevents it |
 | The two gates, and everything in `rules/` | The agent reading the file | **Convention.** It binds by being read, which is why the profile stays short |
 
 The guard's own claims are tested: `bootstrap/hooks/test-git-workflow-guard.sh`
-runs 31 cases, including the two defects it was adapted to fix.
+runs 41 cases, covering the two defects it was adapted to fix and the two more
+found by re-running it against the real hook afterwards.
+
+What that number does and does not prove: the suite reads exit codes, and an
+earlier version counted *any* non-blocking exit as "allowed" — so a hook replaced
+by `exit 1` scored 17 of 31. It now separates a deliberate allow (exit 0) from a
+crash, and the same dead hook fails 39 of 41. It still says nothing about
+whether Claude Code consumes the reminder it prints.
 
 ## Credit
 

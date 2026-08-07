@@ -54,7 +54,7 @@ start; load one at the moment it applies.
   different work, run `/grill-me` and produce the eight-line brief before writing
   code. Do not start building on a guess.
 - **Work on a short-lived branch**, never straight on the default branch. In
-  Claude Code this is enforced by `__CLAUDE_DIR__/hooks/no-default-branch-commit.sh`;
+  Claude Code this is enforced by `__CLAUDE_DIR__/hooks/git-workflow-guard.sh`;
   everywhere else it binds by being read.
 - **Two review passes before a merge**, each by a mind that did not write the
   code: the `reviewer` agent (logic), then the `security-reviewer` agent

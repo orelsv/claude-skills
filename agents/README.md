@@ -33,15 +33,21 @@ If a second, independent tool is available (Codex CLI, for example), let it run
 one of the passes instead. A different model has different blind spots than the
 model that wrote the code, and that independence is the actual value.
 
-## Read-only is enforced, not requested
+## Read-only is a convention, not a wall
 
-None of these agents has `Write`, `Edit` or `NotebookEdit` in its `tools` list,
-so it cannot modify anything even if it decides to. They report; the author
-fixes; the reviewer re-reads.
+None of these agents has `Write`, `Edit` or `NotebookEdit` in its `tools` list.
+That removes the easy path — the agent is not handed an editor — and in practice
+it is enough. They report; the author fixes; the reviewer re-reads.
 
-`reviewer`, `security-reviewer` and `ux-reviewer` do keep `Bash` — a reviewer
-that cannot run the project's own checks has to take the author's word for them,
-which is exactly what this whole arrangement exists to avoid.
+It is **not** enforcement, and this file used to claim it was. Every one of these
+agents keeps `Bash`, and `Bash` writes: `> file`, `sed -i`, `tee`, `git checkout`.
+This was demonstrated, not theorised — the `reviewer` agent reviewing this repo
+created a probe script with a heredoc while holding no `Write` tool.
+
+`Bash` stays anyway. A reviewer that cannot run the project's own checks has to
+take the author's word for them, which is exactly what this arrangement exists to
+avoid. The trade is deliberate: real verification is worth more than a wall that
+was never a wall.
 
 ## `security-reviewer` vs the `security-review` skill
 

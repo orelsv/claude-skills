@@ -130,7 +130,7 @@ ls ~/.claude/skills    # the skills above
 ls ~/.claude/rules     # 5 rule files
 ls ~/.claude/agents    # reviewer, security-reviewer, researcher, ux-reviewer
 ls "$VAULT_DIR/wiki"   # the 8 category folders
-~/.claude/hooks/test-git-workflow-guard.sh   # 31 cases, all should pass
+~/.claude/hooks/test-git-workflow-guard.sh   # 41 cases, all should pass
 ```
 
 In Claude Code, type `/start` — it should read the vault index and report a clean state.

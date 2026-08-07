@@ -31,6 +31,10 @@ log()  { printf '%s▶ %s%s\n' "$c_head" "$*" "$c_off"; }
 ok()   { printf '%s  ✓ %s%s\n' "$c_ok" "$*" "$c_off"; }
 warn() { printf '%s  ! %s%s\n' "$c_warn" "$*" "$c_off"; }
 run()  { if [ "$DRY_RUN" = "1" ]; then printf '   (dry-run) %s\n' "$*"; else eval "$*"; fi; }
+# ok() states a fact that is true either way ("git present"). did() claims work
+# was DONE, so it must stay silent in a dry run - a "✓ installed" for a file
+# nobody wrote is the exact failure this whole repo argues against.
+did()  { [ "$DRY_RUN" = "1" ] || ok "$*"; }
 
 # sed that renders our placeholders into real paths
 render() { sed -e "s|__VAULT_DIR__|$VAULT_DIR|g" \
@@ -61,7 +65,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 for f in settings.json CLAUDE.md; do
   if [ -e "$CLAUDE_DIR/$f" ]; then
     run "cp \"$CLAUDE_DIR/$f\" \"$CLAUDE_DIR/$f.bak-$STAMP\""
-    ok "backed up $f → $f.bak-$STAMP"
+    did "backed up $f → $f.bak-$STAMP"
   fi
 done
 echo
@@ -82,18 +86,18 @@ fi
 # ---------- 3. install skills ----------
 log "Installing skills → $CLAUDE_DIR/skills"
 run "mkdir -p \"$CLAUDE_DIR/skills\""
-if [ "$DRY_RUN" != "1" ] && [ -d "$SKILLS_SRC" ]; then
+if [ -d "$SKILLS_SRC" ]; then
   for s in "$SKILLS_SRC"/*/; do
     s="${s%/}"                 # strip trailing slash so cp copies the folder, not its contents
     name="$(basename "$s")"
-    rm -rf "$CLAUDE_DIR/skills/$name"
-    cp -R "$s" "$CLAUDE_DIR/skills/$name"
-    ok "skill: $name"
+    run "rm -rf \"$CLAUDE_DIR/skills/$name\""
+    run "cp -R \"$s\" \"$CLAUDE_DIR/skills/$name\""
+    did "skill: $name"
   done
 fi
 # the small Obsidian-assistant skill ships in templates/
 run "cp \"$TPL/obsidian.md\" \"$CLAUDE_DIR/skills/obsidian.md\""
-ok "skill: obsidian.md"
+did "skill: obsidian.md"
 echo
 
 # ---------- 3b. install rules (load-on-demand agent instructions) ----------
@@ -101,13 +105,13 @@ log "Installing rules → $CLAUDE_DIR/rules"
 run "mkdir -p \"$CLAUDE_DIR/rules\""
 RULES_SRC="$REPO_ROOT/rules"
 [ -d "$RULES_SRC" ] || RULES_SRC="${TMP:-}/repo/rules"
-if [ "$DRY_RUN" != "1" ] && [ -d "$RULES_SRC" ]; then
+if [ -d "$RULES_SRC" ]; then
   for r in "$RULES_SRC"/*.md; do
     [ -f "$r" ] || continue
     name="$(basename "$r")"
     [ "$name" = "README.md" ] && continue    # index for humans; the profile carries it for the agent
-    cp "$r" "$CLAUDE_DIR/rules/$name"
-    ok "rule: ${name%.md}"
+    run "cp \"$r\" \"$CLAUDE_DIR/rules/$name\""
+    did "rule: ${name%.md}"
   done
 fi
 echo
@@ -117,13 +121,13 @@ log "Installing agents → $CLAUDE_DIR/agents"
 run "mkdir -p \"$CLAUDE_DIR/agents\""
 AGENTS_SRC="$REPO_ROOT/agents"
 [ -d "$AGENTS_SRC" ] || AGENTS_SRC="${TMP:-}/repo/agents"
-if [ "$DRY_RUN" != "1" ] && [ -d "$AGENTS_SRC" ]; then
+if [ -d "$AGENTS_SRC" ]; then
   for a in "$AGENTS_SRC"/*.md; do
     [ -f "$a" ] || continue
     name="$(basename "$a")"
     [ "$name" = "README.md" ] && continue    # docs for humans, not an agent definition
-    cp "$a" "$CLAUDE_DIR/agents/$name"
-    ok "agent: ${name%.md}"
+    run "cp \"$a\" \"$CLAUDE_DIR/agents/$name\""
+    did "agent: ${name%.md}"
   done
 fi
 echo
@@ -133,14 +137,14 @@ log "Installing slash commands → $CLAUDE_DIR/commands"
 run "mkdir -p \"$CLAUDE_DIR/commands\""
 CMD_SRC="$REPO_ROOT/commands"
 [ -d "$CMD_SRC" ] || CMD_SRC="${TMP:-}/repo/commands"
-if [ "$DRY_RUN" != "1" ] && [ -d "$CMD_SRC" ]; then
+if [ -d "$CMD_SRC" ]; then
   for cmd in save start grill-me; do
     if [ -f "$CMD_SRC/$cmd.md" ]; then
       # point the vault path at the chosen location; genericise the example project name
-      sed -e "s|/Users/orel/vault_claude|$VAULT_DIR|g" \
-          -e "s|okx-options-assistant|my-app|g" \
-          "$CMD_SRC/$cmd.md" > "$CLAUDE_DIR/commands/$cmd.md"
-      ok "command: /$cmd"
+      run "sed -e \"s|/Users/orel/vault_claude|$VAULT_DIR|g\" \
+               -e \"s|okx-options-assistant|my-app|g\" \
+               \"$CMD_SRC/$cmd.md\" > \"$CLAUDE_DIR/commands/$cmd.md\""
+      did "command: /$cmd"
     fi
   done
 fi
@@ -156,9 +160,9 @@ if [ "$DRY_RUN" != "1" ]; then
     jq --arg t "$NOTION_TOKEN" \
        '.mcpServers.notionApi = {command:"npx", args:["-y","@notionhq/notion-mcp-server"], env:{NOTION_TOKEN:$t}}' \
        "$CLAUDE_DIR/settings.json" > "$tmp" && mv "$tmp" "$CLAUDE_DIR/settings.json"
-    ok "settings.json written (Notion MCP included from \$NOTION_TOKEN)"
+    did "settings.json written (Notion MCP included from \$NOTION_TOKEN)"
   else
-    ok "settings.json written (no Notion token — add it later, see README)"
+    did "settings.json written (no Notion token — add it later, see README)"
   fi
 else
   run "render settings.json → $CLAUDE_DIR/settings.json"
@@ -168,8 +172,7 @@ echo
 # ---------- 6. global profile ----------
 log "Writing global profile → $CLAUDE_DIR/CLAUDE.md"
 run "render \"$TPL/global-CLAUDE.md\" > \"$CLAUDE_DIR/CLAUDE.md\""
-[ "$DRY_RUN" != "1" ] && render "$TPL/global-CLAUDE.md" > "$CLAUDE_DIR/CLAUDE.md"
-ok "profile written — EDIT IT to replace the [BRACKET] placeholders"
+did "profile written — EDIT IT to replace the [BRACKET] placeholders"
 echo
 
 # ---------- 7. Stop hook ----------
@@ -179,7 +182,7 @@ if [ "$DRY_RUN" != "1" ]; then
   render "$SCRIPT_DIR/hooks/fill-daily-log.sh" > "$CLAUDE_DIR/hooks/fill-daily-log.sh"
   chmod +x "$CLAUDE_DIR/hooks/fill-daily-log.sh"
 fi
-ok "hook installed"
+did "hook installed"
 echo
 
 # ---------- 7a. git workflow guard (PreToolUse) ----------
@@ -193,7 +196,7 @@ if [ "$DRY_RUN" != "1" ]; then
   cp "$SCRIPT_DIR/hooks/test-git-workflow-guard.sh" "$CLAUDE_DIR/hooks/test-git-workflow-guard.sh"
   chmod +x "$CLAUDE_DIR/hooks/test-git-workflow-guard.sh"
 fi
-ok "guard installed (self-test: $CLAUDE_DIR/hooks/test-git-workflow-guard.sh)"
+did "guard installed (self-test: $CLAUDE_DIR/hooks/test-git-workflow-guard.sh)"
 echo
 
 # ---------- 7b. Git pre-commit secret scanner (gitleaks) ----------
@@ -207,7 +210,7 @@ if [ -d "$REPO_ROOT/.git" ]; then
     cp "$SCRIPT_DIR/hooks/git-pre-commit.sh" "$REPO_ROOT/.git/hooks/pre-commit"
     chmod +x "$REPO_ROOT/.git/hooks/pre-commit"
   fi
-  ok "pre-commit secret scanner installed"
+  did "pre-commit secret scanner installed"
   echo
 fi
 
@@ -223,7 +226,7 @@ else
     cp "$TPL/vault-index.md"   "$VAULT_DIR/wiki/index.md"
     cp "$TPL/logs-TEMPLATE.md" "$VAULT_DIR/logs/TEMPLATE.md"
   fi
-  ok "vault folders, CLAUDE.md, wiki/index.md, logs/TEMPLATE.md created"
+  did "vault folders, CLAUDE.md, wiki/index.md, logs/TEMPLATE.md created"
 fi
 # Obsidian app config (safe to write; won't clobber notes)
 run "mkdir -p \"$VAULT_DIR/.obsidian\""
@@ -232,7 +235,7 @@ if [ "$DRY_RUN" != "1" ]; then
   cp "$TPL/obsidian/core-plugins.json"       "$VAULT_DIR/.obsidian/core-plugins.json"
   cp "$TPL/obsidian/community-plugins.json"  "$VAULT_DIR/.obsidian/community-plugins.json"
 fi
-ok "Obsidian config written (graph filter -path:logs, core plugins, community plugin list)"
+did "Obsidian config written (graph filter -path:logs, core plugins, community plugin list)"
 echo
 
 # ---------- done ----------

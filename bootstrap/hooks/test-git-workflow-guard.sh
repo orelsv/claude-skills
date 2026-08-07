@@ -46,7 +46,14 @@ check() {
   local expect=$1 cwd=$2 json=$3 label=$4 rc verdict
   ( cd "$cwd" && printf '%s' "$json" | bash "$HOOK" ) >/dev/null 2>&1
   rc=$?
-  [ "$rc" -eq 2 ] && verdict=BLOCK || verdict=ALLOW
+  # ALLOW means exit 0 DELIBERATELY. Treating every non-2 exit as ALLOW made a
+  # hook replaced by `exit 1` score 17 of 31 - the suite proved the BLOCK half
+  # and nothing else. A crash is its own verdict and matches no expectation.
+  case "$rc" in
+    2) verdict=BLOCK ;;
+    0) verdict=ALLOW ;;
+    *) verdict=CRASH ;;
+  esac
   if [ "$verdict" = "$expect" ]; then record ok "$(printf '%-5s %s' "$verdict" "$label")"
   else record no "$label" "$(printf ' - expected %s, got %s (exit %s)' "$expect" "$verdict" "$rc")"; fi
 }
@@ -86,6 +93,21 @@ check ALLOW "$TMP/on-main" '{"tool_input":{"command":"git diff --cached"}}'     
 check ALLOW "$TMP/on-main" '{"tool_input":{"command":"git log -p -S commit"}}'                     'git log -S commit'
 check ALLOW "$TMP/on-main" '{"tool_input":{"command":"echo \"git commit -m x\""}}'                 'echo of a commit string'
 check ALLOW "$TMP/on-main" '{"tool_input":{"command":"gitleaks detect"}}'                          'gitleaks, not git'
+
+echo "Round two - a directory is only believed when git was told it (defect 3):"
+check BLOCK "$TMP/on-main" '{"tool_input":{"command":"git commit -m \"fix the cd /tmp path\""}}'   'commit message mentioning cd /tmp'
+check BLOCK "$TMP/on-main" '{"tool_input":{"command":"git commit -m \"pass -C /tmp to tar\""}}'    'commit message mentioning -C /tmp'
+check BLOCK "$TMP/on-main" '{"tool_input":{"command":"tar -xf a.tgz -C /tmp && git commit -m x"}}' 'another command owns the -C'
+check BLOCK "$TMP/on-main" '{"tool_input":{"command":"git \"commit\" -m x"}}'                      'quoted subcommand'
+check BLOCK "$TMP/on-main" '{"tool_input":{"command":"git push && git commit -m x"}}'              'commit outranks push'
+# A directory we cannot resolve is a repository we cannot judge - allow, and say so.
+check ALLOW "$TMP/on-main" '{"tool_input":{"command":"git -C \"$T/repo\" commit -m x"}}'           'unexpanded $VAR as -C (stated limit)'
+
+echo "Round two - quotes and heredocs are not commands (defect 4):"
+check ALLOW "$TMP/on-main" '{"tool_input":{"command":"sed -e \"s|@@|git commit|g\" notes.txt"}}'   'git commit inside a sed script'
+check ALLOW "$TMP/on-main" '{"tool_input":{"command":"echo \"then: a; git commit -m x\""}}'        'separator inside a quoted string'
+check ALLOW "$TMP/on-main" '{"tool_input":{"command":"cat > DOC.md <<EOF\ngit commit -m x\nEOF"}}' 'heredoc body documenting a commit'
+check ALLOW "$TMP/on-main" '{"tool_input":{"command":"grep -C 3 commit README.md"}}'               'grep -C is not a directory'
 
 echo "Reminds on push, and never blocks it:"
 check          ALLOW "$TMP/on-feature" '{"tool_input":{"command":"git push -u origin HEAD"}}' 'git push is allowed'
