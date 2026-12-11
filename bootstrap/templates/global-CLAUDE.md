@@ -74,7 +74,7 @@ Vault: `__VAULT_DIR__`
 - At the start of a new session/topic — read `__VAULT_DIR__/wiki/index.md` to understand what I already know and what is documented.
 - Before explaining a concept — check for an existing note in `wiki/<category>/`. If it exists, link to it with `[[...]]` and build on top, don't start from scratch.
 - Before starting a new project — check `wiki/projects/` for similar past work; if found, review its "Pitfalls / Lessons" and "Next steps".
-- After finishing meaningful work — add/update a note in the right `wiki/` subfolder, add backlinks `[[...]]`, and update `wiki/index.md`.
+- After finishing meaningful work — add/update a note in the right `wiki/` subfolder, add backlinks `[[...]]`. Add one line to `wiki/index.md` only for a new note.
 - Daily log for the current session — `logs/YYYY-MM-DD.md` (the Stop hook creates the skeleton automatically; **filling it in** is your job as we go).
 - Raw material (PDF, lecture transcripts) — in `raw/`; don't process directly, summarize into `wiki/` first.
 

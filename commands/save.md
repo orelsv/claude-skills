@@ -81,7 +81,7 @@ Update `/Users/orel/vault_claude/logs/YYYY-MM-DD.md` (if missing — create from
 ## 3. Wiki (only if there was significant work)
 
 If the session included a new concept, a new project, or substantial progress on an existing one:
-- create/update a note in the matching `wiki/<category>/` or `wiki/projects/`. Update a project note IN PLACE: fix "Current state", add the decision to "Decisions", put the lesson in the right "Lessons" group (no repeats), remove finished items from "Next". Do not add a new "State (date)" section: the timeline lives in the snapshot. A lesson useful outside the project goes into a topic note (`devsecops/`, `linux-bash/`…) with a link to it
+- create/update a note in the matching `wiki/<category>/` or `wiki/projects/`. Update an existing note IN PLACE: correct what is out of date, add a new lesson to "Pitfalls / Lessons" (no repeats), remove finished items from "Next steps". Do not append a dated status section: the timeline lives in the snapshot. A lesson useful outside the project goes into a topic note (`devsecops/`, `linux-bash/`…) with a link to it
 - add backlinks `[[...]]`
 - update `wiki/index.md` ONLY if a new note appeared: one line `- [[path|Title]] status short`, up to ~200 characters. Project state, lessons and dates go into the note itself, not the index. Do not add "Last updated" lines to the index: the snapshot in `logs/sessions/` keeps the history
 
@@ -90,9 +90,9 @@ If it was a minor/technical session — skip this step and say why.
 ## 3b. Has the vault grown too big (cyber-vault route only)
 
 ```bash
-cd /Users/orel/vault_claude/wiki
-du -k index.md                                    # threshold 50 KB
-find . -name '*.md' ! -name '*-history.md' -size +60k -exec du -k {} +
+cd /Users/orel/vault_claude/wiki &&
+du -k index.md &&                                 # threshold 50 KB
+find . -name '*.md' -size +60k -exec du -k {} +
 ```
 
 If a threshold is exceeded, say so in the final message with the numbers and suggest a cleanup. Do not clean up on your own.
