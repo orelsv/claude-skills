@@ -56,6 +56,3 @@ SIEM, Kali Linux, Terraform, Wireshark, Burp Suite
 
 ## Projects
 _(add project notes to `wiki/projects/` and link them here)_
-
----
-*Last updated: —*
