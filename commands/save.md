@@ -90,9 +90,9 @@ If it was a minor/technical session — skip this step and say why.
 ## 3b. Has the vault grown too big (cyber-vault route only)
 
 ```bash
-cd /Users/orel/vault_claude/wiki &&
+( cd /Users/orel/vault_claude/wiki &&             # subshell: cwd stays in the project for step 4
 du -k index.md &&                                 # threshold 50 KB
-find . -name '*.md' -size +60k -exec du -k {} +
+find . -name '*.md' -size +60k -exec du -k {} + )
 ```
 
 If a threshold is exceeded, say so in the final message with the numbers and suggest a cleanup. Do not clean up on your own.
